@@ -26,6 +26,11 @@ const MODES = [
     prompt:
       'Find the bug in the code I send, explain the cause briefly, and show the corrected code.',
   },
+  {
+    label: 'Compare',
+    prompt:
+      'Compare the two ideas in my question. Give one similarity, one key difference and one concrete example. Use three short labelled lines.',
+  },
 ];
 export default function ChatScreen() {
   const [messages, setMessages] = useState<Message[]>([]);
