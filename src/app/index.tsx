@@ -91,7 +91,8 @@ export default function ChatScreen() {
     >
       <Stack.Screen
         options={{
-          headerRight: () => (
+          headerRight: undefined,
+          headerLeft: () => (
             <Pressable
               accessibilityRole="button"
               disabled={loading}
@@ -104,6 +105,7 @@ export default function ChatScreen() {
             >
               <Text
                 style={{
+                  marginRight: 16,
                   color: loading ? '#888' : '#155e59',
                   fontWeight: '600',
                   fontSize: 16,
