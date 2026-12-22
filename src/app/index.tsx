@@ -1,4 +1,7 @@
-import { useState } from 'react';
+import { parseCards } from '@/lib/cards';
+import { Stack } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useRef, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
@@ -31,8 +34,15 @@ const MODES = [
     prompt:
       'Compare the two ideas in my question. Give one similarity, one key difference and one concrete example. Use three short labelled lines.',
   },
+  {
+    label: 'Flashcards',
+    prompt:
+      'Return only a valid JSON array of three study cards about the latest topic. Each object must have exactly two string fields "question" and "answer". Keep answers short. No markdown or commentary.',
+  },
 ];
 export default function ChatScreen() {
+  const list = useRef<FlatList<Message>>(null);
+  const insets = useSafeAreaInsets();
   const [messages, setMessages] = useState<Message[]>([]);
   const [text, setText] = useState('');
   const [mode, setMode] = useState(MODES[0]);
@@ -52,10 +62,19 @@ export default function ChatScreen() {
     setLoading(true);
     try {
       const answer = await askModel(mode.prompt, history);
+      const cards =
+        mode.label === 'Flashcards' ? parseCards(answer) : undefined;
+      if (cards === null) {
+        setError(
+          'The reply was not valid flashcards. Try a more specific topic.',
+        );
+        return;
+      }
       const assistantMessage: Message = {
         id: Date.now().toString() + '-a',
         role: 'assistant',
         content: answer,
+        cards,
       };
       setMessages([...history, assistantMessage]);
     } catch {
@@ -67,11 +86,41 @@ export default function ChatScreen() {
     }
   }
   return (
-    <View style={styles.screen}>
+    <View
+      style={[styles.screen, { paddingBottom: Math.max(insets.bottom, 16) }]}
+    >
+      <Stack.Screen
+        options={{
+          headerRight: () => (
+            <Pressable
+              accessibilityRole="button"
+              disabled={loading}
+              hitSlop={10}
+              onPress={() => {
+                setMessages([]);
+                setError('');
+                setText('');
+              }}
+            >
+              <Text
+                style={{
+                  color: loading ? '#888' : '#155e59',
+                  fontWeight: '600',
+                  fontSize: 16,
+                }}
+              >
+                Clear
+              </Text>
+            </Pressable>
+          ),
+        }}
+      />
       <View style={styles.modes}>
         {MODES.map((item) => (
           <Pressable
             key={item.label}
+            accessibilityRole="button"
+            accessibilityState={{ selected: item.label === mode.label }}
             disabled={loading}
             style={[
               styles.mode,
@@ -92,6 +141,11 @@ export default function ChatScreen() {
         ))}
       </View>
       <FlatList
+        ref={list}
+        onContentSizeChange={() =>
+          list.current?.scrollToEnd({ animated: true })
+        }
+        keyboardShouldPersistTaps="handled"
         style={styles.list}
         data={messages}
         keyExtractor={(item) => item.id}
@@ -111,6 +165,7 @@ export default function ChatScreen() {
         <TextInput
           style={styles.input}
           placeholder="Type your question"
+          placeholderTextColor="#68737a"
           value={text}
           onChangeText={setText}
           multiline
@@ -189,6 +244,7 @@ const styles = StyleSheet.create({
     padding: 12,
     fontSize: 16,
     maxHeight: 120,
+    color: '#111827',
   },
   send: {
     backgroundColor: '#155e59',
